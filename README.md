@@ -217,11 +217,14 @@ ros2 launch koch2 mission_executor_restaurant.launch.py
 ```
 
 `simple` runs `behaviors/examples/state1.xml` and `state2.xml`, whose `Speak` nodes use the
-action `/tts_action`. `restaurant` runs `behaviors/reusable/follow_behavior.xml` (the TF frames
-`target` and `base_link`, the topics `/target`, `/sensors/sonar` and `/sensors/touch`) and then
-`behaviors/examples/collect_order.xml` (the actions `/tts_action` and `/stt_action`, the services
-`/yesno_service` and `/extract_service`). A robot or a simulator must provide those interfaces
-(simple_hri provides the speech ones).
+action `/interaction/say`. `restaurant` runs `behaviors/reusable/follow_behavior.xml` (the TF
+frames `target` and `base_link`, the topics `/target`, `/sensors/sonar` and `/sensors/touch`)
+and then `behaviors/examples/collect_order.xml` (the actions `/interaction/say` and
+`/interaction/listen`, the services `/interaction/yesno` and `/interaction/extract`). A robot or
+a simulator must provide those interfaces: the speech ones are the basic skills of the
+[interaction system](https://github.com/geriabot/interaction_system), which maps them to its
+speech capability (simple_hri) and its model. Where no interaction system runs, the nodes use
+simple_hri's own names (`/tts_action`, `/stt_action`, `/yesno_service`, `/extract_service`).
 
 Any configuration runs with either of:
 

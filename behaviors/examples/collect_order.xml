@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4">
-  <!-- Nodes of social_bt_nodes: Speak, SpeakEnum and Listen use the actions /tts_action and
-       /stt_action of simple_hri (their defaults); AskYesNoQuestion speaks the question, listens
-       and classifies the answer with the service /yesno_service; Extract uses /extract_service -->
+  <!-- Nodes of social_bt_nodes, which use the basic skills of the interaction system (their
+       defaults): Speak, SpeakEnum and Listen use the actions /interaction/say and
+       /interaction/listen; AskYesNoQuestion speaks the question, listens and classifies the
+       answer with the service /interaction/yesno; Extract uses /interaction/extract. Where no
+       interaction system runs, they use simple_hri's /tts_action, /stt_action, /yesno_service
+       and /extract_service -->
   <BehaviorTree ID="CollectOrder">
     <IfThenElse>
       <!-- Greet the customer and ask whether they are ready: true only if they said yes -->
@@ -28,14 +31,12 @@
                  interest="bebida"
                  text="{order_text}"
                  extracted_info="{drink}"
-                 service_name="/extract_service"
                  timeout="10000"/>
 
         <Extract name="ExtractMeal"
                  interest="comida"
                  text="{order_text}"
                  extracted_info="{meal}"
-                 service_name="/extract_service"
                  timeout="10000"/>
 
         <!-- Confirm the order -->
@@ -66,18 +67,18 @@
   <TreeNodesModel>
     <Action ID="Speak">
       <input_port name="text"/>
-      <input_port name="action_name" default="/tts_action"/>
+      <input_port name="action_name" default="/interaction/say"/>
       <input_port name="timeout" default="5000"/>
     </Action>
     <Action ID="SpeakEnum">
       <input_port name="list"/>
       <input_port name="separator" default=","/>
       <input_port name="language" default="es"/>
-      <input_port name="action_name" default="/tts_action"/>
+      <input_port name="action_name" default="/interaction/say"/>
       <input_port name="timeout" default="5000"/>
     </Action>
     <Action ID="Listen">
-      <input_port name="action_name" default="/stt_action"/>
+      <input_port name="action_name" default="/interaction/listen"/>
       <input_port name="max_wait" default="0.0"/>
       <input_port name="timeout" default="10000"/>
       <output_port name="transcribed_text"/>
@@ -86,15 +87,15 @@
       <input_port name="interest"/>
       <input_port name="text"/>
       <output_port name="extracted_info"/>
-      <input_port name="service_name" default="/extract_service"/>
+      <input_port name="service_name" default="/interaction/extract"/>
       <input_port name="timeout"/>
     </Action>
     <Action ID="AskYesNoQuestion">
       <input_port name="question"/>
       <output_port name="confirmed"/>
-      <input_port name="tts_action_name" default="/tts_action"/>
-      <input_port name="stt_action_name" default="/stt_action"/>
-      <input_port name="service_name" default="/yesno_service"/>
+      <input_port name="tts_action_name" default="/interaction/say"/>
+      <input_port name="stt_action_name" default="/interaction/listen"/>
+      <input_port name="service_name" default="/interaction/yesno"/>
       <input_port name="max_wait" default="0.0"/>
       <input_port name="timeout" default="10000"/>
     </Action>
