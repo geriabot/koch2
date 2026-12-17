@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -277,6 +278,11 @@ private:
   std::string last_failure_code_;
   std::string last_bt_xml_;
   std::vector<std::string> initial_blackboard_keys_;
+  // The keys that hold a value when the step starts: only these are listed as available in its
+  // generate_bt/fix_bt requests (a key that a tree only bound to a port has an entry and no value,
+  // and a key written by a failed attempt of the same step is not guaranteed for the next one)
+  std::set<std::string> step_start_keys_;
+  void snapshot_step_start_keys();
 
   // Mission mode: several objectives (one tree each) run in order on one blackboard, so that each
   // tree reads what the earlier ones wrote. The mission succeeds when every step does.

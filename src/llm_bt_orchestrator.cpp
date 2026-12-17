@@ -18,6 +18,7 @@
 #include "ament_index_cpp/get_package_prefix.hpp"
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "koch2/orchestrator_factory.hpp"
+#include "koch2/request_keys.hpp"
 #include "koch2/time_scale.hpp"
 #include "koch2/yaml_utils.hpp"
 #include "yaml-cpp/yaml.h"
@@ -423,8 +424,10 @@ void LLMBTOrchestrator::start_run()
       objective_name_;
   }
 
-  // Label of this tree in the execution trace (BT_TRACE_FILE): the step of the mission
-  blackboard_->set("llm_trace_label", task_name_);
+  // Label of this tree in the execution trace (BT_TRACE_FILE): the step of the mission. Private
+  // (leading underscore), so it is never listed to the BT builder as a value a tree can read
+  blackboard_->set("_llm_trace_label", task_name_);
+  snapshot_step_start_keys();
   // The mission step being run (1-based), for step-scoped test scenarios (test doubles)
   if (!mission_objectives_.empty()) {
     setenv("BT_MISSION_STEP", std::to_string(mission_step_ + 1).c_str(), 1);
@@ -1171,6 +1174,11 @@ bool LLMBTOrchestrator::llm_request_lost(
   return false;
 }
 
+void LLMBTOrchestrator::snapshot_step_start_keys()
+{
+  step_start_keys_ = keys_with_value(*blackboard_);
+}
+
 int LLMBTOrchestrator::append_dynamic_blackboard_vars(std::string & yaml_text) const
 {
   const auto keys = blackboard_->getKeys();
@@ -1178,37 +1186,25 @@ int LLMBTOrchestrator::append_dynamic_blackboard_vars(std::string & yaml_text) c
     return 0;
   }
 
+  // The keys that held a value when the step started, except the step's own declared outputs;
+  // the other typed entries with their type only (koch2/request_keys.hpp)
+  const std::set<std::string> own_outputs(objective_outputs_.begin(), objective_outputs_.end());
+  const RequestKeys listed_keys =
+    request_keys(*blackboard_, initial_blackboard_keys_, step_start_keys_, own_outputs);
+
   std::string vars_block = "\navailable_blackboard_vars:";
   std::string typed_vars_block = "\navailable_blackboard_vars_typed:";
+  std::string types_block = "\nblackboard_key_types:";
   int injected_count = 0;
-  int injected_typed_count = 0;
-  for (const auto & key : keys) {
-    std::string key_str{key.data(), key.size()};
-    if (key_str.empty() || key_str[0] == '_' || key_str == "bt_last_failure" ||
-      key_str == "bt_last_failure_code")
-    {
-      continue;
-    }
-    if (key_str.front() == '{' && key_str.back() == '}') {
-      // Internal alias used only for compatibility with non-standard port lookup.
-      continue;
-    }
-    if (std::find(initial_blackboard_keys_.begin(), initial_blackboard_keys_.end(), key_str) !=
-      initial_blackboard_keys_.end())
-    {
-      continue;
-    }
-    vars_block += "\n  - " + key_str;
+  for (const auto & key : listed_keys.available) {
+    vars_block += "\n  - " + key;
     injected_count++;
-
-        auto entry = blackboard_->getEntry(key_str);
-        if (entry && entry->info.isStronglyTyped()) {
-          const auto & resolved_type = entry->info.typeName();
-          if (!resolved_type.empty()) {
-            typed_vars_block += "\n  - key: " + key_str + "\n    type: " + resolved_type;
-            injected_typed_count++;
-          }
-        }
+  }
+  for (const auto & [key, type] : listed_keys.available_types) {
+    typed_vars_block += "\n  - key: " + key + "\n    type: " + type;
+  }
+  for (const auto & [key, type] : listed_keys.other_types) {
+    types_block += "\n  - key: " + key + "\n    type: " + type;
   }
 
   // Generate first: the keys that the earlier steps declare as outputs (they will have run)
@@ -1219,7 +1215,7 @@ int LLMBTOrchestrator::append_dynamic_blackboard_vars(std::string & yaml_text) c
     }
     for (std::size_t i = 0; i < mission_step_ && i < mission_objectives_.size(); ++i) {
       for (const auto & key : objective_keys(mission_objectives_[i], "outputs")) {
-        if (listed.insert(key).second) {
+        if (!own_outputs.count(key) && listed.insert(key).second) {
           vars_block += "\n  - " + key;
           injected_count++;
         }
@@ -1230,9 +1226,12 @@ int LLMBTOrchestrator::append_dynamic_blackboard_vars(std::string & yaml_text) c
   if (injected_count > 0) {
     yaml_text += vars_block;
   }
-      if (injected_typed_count > 0) {
-        yaml_text += typed_vars_block;
-      }
+  if (!listed_keys.available_types.empty()) {
+    yaml_text += typed_vars_block;
+  }
+  if (!listed_keys.other_types.empty()) {
+    yaml_text += types_block;
+  }
   return injected_count;
 }
 

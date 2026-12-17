@@ -420,6 +420,11 @@ if(BUILD_TESTING)
   ament_add_gtest(test_episodic_memory_files test/base/test_episodic_memory_files.cpp)
   # Time compression (BT_TIME_SCALE): the scaling of a tree's time ports (standard library only)
   ament_add_gtest(test_time_scale test/base/test_time_scale.cpp)
+  # The keys that the requests to the BT builder list (koch2/request_keys.hpp, BehaviorTree.CPP only)
+  ament_add_gtest(test_request_keys test/base/test_request_keys.cpp)
+  if(TARGET test_request_keys)
+    target_link_libraries(test_request_keys behaviortree_cpp::behaviortree_cpp)
+  endif()
 
   # test_plan_executor runs the trees of a directory (with a plugin that has no dependencies)
   cmake_language(CALL ${_interpretation_add_pytest} test_test_plan_executor

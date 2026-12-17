@@ -264,7 +264,7 @@ BehaviorRunner::on_activate(const rclcpp_lifecycle::State & /* previous_state */
   if (const char * trace_file = std::getenv("BT_TRACE_FILE"); trace_file && *trace_file) {
     std::string label;
     try {
-      label = blackboard_->get<std::string>("llm_trace_label");
+      label = blackboard_->get<std::string>("_llm_trace_label");
     } catch (...) {
     }
     trace_logger_ = std::make_unique<koch2::TraceLogger>(tree_, trace_file, label,
